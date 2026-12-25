@@ -1,0 +1,20 @@
+# Pinned to releases whose Intel wheels run on macOS 12 Monterey.
+PyQt6==6.7.1
+PyQt6-Qt6==6.7.3
+Pillow==11.2.1
+certifi
+pyobjc-core==11.1; sys_platform == "darwin"
+pyobjc-framework-Cocoa==11.1; sys_platform == "darwin"
+pyobjc-framework-Quartz==11.1; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices==11.1; sys_platform == "darwin"
+pyobjc-framework-CoreText==11.1; sys_platform == "darwin"
+pyobjc-framework-Vision==11.1; sys_platform == "darwin"
+pyobjc-framework-CoreML==11.1; sys_platform == "darwin"
+pyobjc-framework-Speech==11.1; sys_platform == "darwin"
+pyobjc-framework-AVFoundation==11.1; sys_platform == "darwin"
+pyobjc-framework-CoreAudio==11.1; sys_platform == "darwin"
+pyobjc-framework-CoreMedia==11.1; sys_platform == "darwin"
+pyobjc-framework-Security==11.1; sys_platform == "darwin"
+# build / test only
+pyinstaller==6.11.1
+pytest
