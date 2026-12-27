@@ -293,7 +293,8 @@ class MainWindow(QMainWindow):
                         yes = any(p in phrase for p in ("yes allow", "allow once", "haan allow", "haan karo", "approve"))
                         no = any(p in phrase for p in ("no deny", "deny", "cancel", "nahi", "mat karo", "stop"))
                         if yes or no:
-                            target = self.dialog.button("Allow once" if yes else "Deny")
+                            label = "Allow once" if yes else "Deny"
+                            target = next((button for button in self.dialog.buttons() if button.text() == label), None)
                             if target:
                                 target.click()
                         else:
