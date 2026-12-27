@@ -222,6 +222,9 @@ class Brain:
             if provider.get("kind") == "local":
                 continue
             label = config.PROVIDERS.get(provider.get("kind"), {}).get("label", provider.get("kind", "Custom"))
+            if provider.get("_missing_key"):
+                results.append({"label": label, "status": "failed", "error": "No API key saved in macOS Keychain."})
+                continue
             try:
                 result = self.test_provider(provider)
                 result["status"] = "ok"
