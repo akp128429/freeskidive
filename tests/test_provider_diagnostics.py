@@ -71,3 +71,19 @@ def test_provider_test_still_checks_chat_if_models_catalog_missing(monkeypatch):
     assert result["reply"] == "ready"
     assert result["model_listed"] is None
     assert "404" in result["catalog_note"]
+
+
+def test_test_all_skips_bundled_local_and_reports_missing_keys(monkeypatch):
+    brain = Brain.__new__(Brain)
+    calls = []
+    def fake_test(provider):
+        calls.append(provider["kind"])
+        return {"label": provider["kind"], "reply": "ready", "model_listed": True}
+    monkeypatch.setattr(brain, "test_provider", fake_test)
+    result = brain.test_providers([
+        {"kind": "local"},
+        {"kind": "gemini", "_missing_key": True},
+        {"kind": "custom"},
+    ])
+    assert calls == ["custom"]
+    assert [item["status"] for item in result] == ["failed", "ok"]
