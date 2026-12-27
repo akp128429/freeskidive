@@ -198,14 +198,20 @@ class Brain:
                          bool(provider.get("vision")), cancel=self.cancel), label
 
     def test_provider(self, provider: dict) -> dict:
+        """Test an actual completion; model discovery is optional on compatible gateways."""
         llm, label = self._client(provider)
+        models, listed, catalog_note = [], None, ""
         if provider.get("kind") != "local":
-            models = llm.list_models()
-            listed = any(llm.model == m or m.endswith("/" + llm.model) for m in models)
-        else:
-            models, listed = [], True
+            try:
+                models = llm.list_models()
+                listed = any(llm.model == m or m.endswith("/" + llm.model) for m in models)
+            except LLMError as exc:
+                # Many gateways expose chat completions but omit GET /models. Do not
+                # classify a working inference endpoint as broken because discovery failed.
+                catalog_note = str(exc)[:180]
         answer = llm.complete([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=20)
-        return {"label": label, "reply": answer.strip()[:80], "model_listed": listed, "models": models[:200]}
+        return {"label": label, "reply": answer.strip()[:80], "model_listed": listed,
+                "models": models[:200], "catalog_note": catalog_note}
 
     def run(self, p: dict) -> dict:
         text = str(p.get("text", "")).strip()
