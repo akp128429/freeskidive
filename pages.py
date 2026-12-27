@@ -215,6 +215,10 @@ class ModelsPage(Page):
             self.provider.addItem(info["label"], key)
         self.provider.setCurrentIndex(self.provider.findData(s["provider"]))
         self.url, self.model = QLineEdit(), QLineEdit()
+        self.url.setPlaceholderText("https://gateway.example.com/v1")
+        self.url.setToolTip("Enter the API base/prefix only. Freefall appends /chat/completions and /models.")
+        self.model.setPlaceholderText("Exact model ID from your provider")
+        self.model.setToolTip("Use the exact model identifier shown by your gateway/provider.")
         self.key = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
         self.vision = QCheckBox("Model accepts images (send annotated screenshots)")
         for label, widget in (("Provider", self.provider), ("Base URL", self.url), ("Model", self.model),
@@ -222,6 +226,7 @@ class ModelsPage(Page):
             form.addRow(label, widget)
         self.layout_.addLayout(form)
         self.info = QLabel(wordWrap=True)
+        self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.layout_.addWidget(self.info)
         self.layout_.addLayout(row(None, button("Test connection", self.test), button("Save", self.save, "primary")))
         self.layout_.addWidget(QLabel("Local models (CPU only on this class of Mac, so expect slow replies)"))
@@ -248,8 +253,11 @@ class ModelsPage(Page):
         self.key.setPlaceholderText("Saved in Keychain (type to replace)" if saved else "Stored in the macOS Keychain")
         self.info.setText("Runs entirely on this Mac. Nothing leaves your computer." if local else
                           "Local server on this Mac." if kind == "ollama" else
-                          "REMOTE: your text goes to this provider. Freefall asks before sending screen or file content. "
-                          "Free tiers have rate limits and may use data for training — check the provider's terms.")
+                          "REMOTE: prompts go to this provider. Freefall asks before sharing screen/file content. "
+                          "Base URL must be the API prefix, not the full /chat/completions URL. "
+                          "Example: https://api.example.com/v1. Custom gateways must implement OpenAI Chat Completions. "
+                          "Model IDs are provider-specific; copy the exact ID. HTTP 503/429 usually means temporary "
+                          "provider capacity/rate limits, not necessarily a bad key.")
 
     def save(self):
         kind = self.provider.currentData()
@@ -271,8 +279,12 @@ class ModelsPage(Page):
 
         def done(ok, result):
             if ok:
-                note = "" if result["model_listed"] else " (model name not in the provider's list)"
-                self.info.setText(f"Connected to {result['label']}. Reply: {result['reply']}{note}")
+                listed = result.get("model_listed")
+                note = (" Model ID was not found in the optional catalog; verify the exact ID."
+                        if listed is False else
+                        " Chat works; this gateway does not expose a compatible /models catalog."
+                        if listed is None else "")
+                self.info.setText(f"Connection successful: {result['label']}. Test reply: {result['reply']}.{note}")
             else:
                 self.info.setText(f"Failed: {result}")
         self.app.client.request("test_provider", {"provider": self.app.provider_params()},
