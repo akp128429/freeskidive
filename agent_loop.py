@@ -61,14 +61,14 @@ USAGE = {
 ROUTES = [
     ("memory", r"^\s*(remember|what do you remember|forget)\b"),
     ("coding", r"\b(code|script|project|compile|build|git|debug|terminal|run the command)\b"),
-    ("browser", r"\b(safari|chrome|firefox|browser|website|web page|url|tab)\b|https?://"),
+    ("browser", r"\b(safari|chrome|firefox|browser|website|web page|url|tab|gmail|email|youtube|google)\b|https?://"),
     ("research", r"\b(research|compare sources|search the web|look up online|latest news)\b"),
     ("file", r"\b(file|folder|document|desktop|downloads|rename|organi[sz]e)\b"),
     ("computer", r"^\s*(please |can you |could you )?(open|launch|start|quit|close|click|type|press|scroll|switch|"
                  r"select|play|pause|drag|highlight|show me where|go to|send|take)\b"),
 ]
 ACTIONABLE = re.compile(r"^\s*(please |can you |could you )?(open|launch|start|quit|close|click|type|press|scroll|switch|"
-                        r"select|play|pause|highlight|show me where|go to|search|find|create|make|save|write .+ (file|to)|"
+                        r"select|play|pause|highlight|show me where|go to|search|find|create|make|save|compose|draft|email|write .+ (file|to)|"
                         r"read|list|move|rename|delete|trash|run|build|research|look up|remember|send|organi[sz]e)\b", re.I)
 
 
@@ -155,6 +155,10 @@ def direct_action(goal: str) -> dict | None:
         return {"action": "open_url", "url": f"https://mail.google.com/mail/u/{index}/"}
     if re.fullmatch(r"(open|launch|go to)\s+(my\s+)?(gmail|google mail)", low):
         return {"action": "open_url", "url": "https://mail.google.com/"}
+    if re.fullmatch(r"(compose|draft|write)\s+(an?\s+)?(email|mail)", low):
+        return {"action": "open_url", "url": "https://mail.google.com/mail/u/0/?view=cm&fs=1"}
+    if m := re.fullmatch(r"(?:type|enter text|write this)\s*:?\s*(.+)", text, re.I | re.S):
+        return {"action": "type", "text": m.group(1).strip()}
     if m := re.fullmatch(r"(?:write|compose|draft)\s+(?:an?\s+)?(?:email|mail)\s+to\s+([^\s]+@[^\s]+)\s+(?:with\s+)?subject\s+(.+?)\s+(?:and\s+)?(?:body|message|saying)\s+(.+)", text, re.I | re.S):
         query = urlencode({"view": "cm", "fs": "1", "to": m.group(1).strip(),
                            "su": m.group(2).strip(), "body": m.group(3).strip()})
