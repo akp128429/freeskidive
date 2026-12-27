@@ -184,6 +184,11 @@ def direct_action(goal: str) -> dict | None:
         return {"action": "open_profile", "profile": profile, "url": "chrome://newtab"} if profile else {"action": "browser_profiles"}
     if re.fullmatch(r"(?:open|launch|start|switch to)\s+chrome(?:\s+browser)?", text, re.I):
         return {"action": "open_app", "app": "Google Chrome"}
+    if m := re.fullmatch(r"(?:open|launch|start|switch to)\s+(?:the\s+)?([A-Za-z][\w ]{1,30}?)(?:\s+app)?", text, re.I):
+        name = m.group(1).strip()
+        words = name.lower().split()
+        if len(words) <= 3 and not set(words) & {"and", "then", "file", "folder", "my", "a", "an", "new", "tab", "website"}:
+            return {"action": "open_app", "app": name}
     if m := re.fullmatch(r"(?:open|go to|visit)\s+((?:https?://)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/\S*)?)", text, re.I):
         if not m.group(1).lower().endswith((".txt", ".pdf", ".md", ".doc", ".docx", ".py", ".png", ".jpg")):
             return {"action": "open_url", "url": m.group(1)}
