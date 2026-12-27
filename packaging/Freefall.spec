@@ -9,7 +9,7 @@ a = Analysis(
     [os.path.join(root, "main.py")],
     pathex=[root],
     binaries=[(os.path.join(root, "build", "llama-server"), "bin")],
-    hiddenimports=["brain", "ui", "objc", "AppKit", "Foundation", "Quartz", "ApplicationServices", "Vision",
+    hiddenimports=["brain", "ui", "browser_control", "objc", "AppKit", "Foundation", "Quartz", "ApplicationServices", "Vision",
                    "Speech", "AVFoundation", "Security"],
     excludes=["tkinter", "numpy", "pytest"],
 )
