@@ -138,6 +138,21 @@ def direct_action(goal: str) -> dict | None:
     text = goal.strip().rstrip(".!")
     text = re.sub(r"^(please|can you|could you)\s+", "", text, flags=re.I)
     low = text.lower()
+    # Hinglish voice phrasing commonly produced by speech recognition.
+    if re.fullmatch(r"(?:gmail|google mail)\\s+(?:kholo|open kro|open karo)", low):
+        return {"action": "open_url", "url": "https://mail.google.com/"}
+    if re.fullmatch(r"(?:youtube|you tube)\\s+(?:kholo|open kro|open karo)", low):
+        return {"action": "open_url", "url": "https://www.youtube.com/"}
+    if m := re.fullmatch(r"(?:youtube|you tube)\\s+par\\s+(.+?)\\s+(?:search|dhundo)\\s+(?:kro|karo)", text, re.I):
+        return {"action": "open_url", "url": "https://www.youtube.com/results?search_query=" + quote_plus(m.group(1).strip())}
+    if m := re.fullmatch(r"(?:google|web|internet)\\s+(?:par|pe)\\s+(.+?)\\s+(?:search|dhundo)\\s+(?:kro|karo)", text, re.I):
+        return {"action": "open_url", "url": "https://www.google.com/search?q=" + quote_plus(m.group(1).strip())}
+    gmail_index = re.search(r"\\b(first|1st|one|second|2nd|two|third|3rd|three)\\b.*\\b(gmail|google)\\b|\\b(gmail|google)\\b.*\\b(first|1st|one|second|2nd|two|third|3rd|three)\\b", low)
+    if gmail_index:
+        ordinal = next((v for v in gmail_index.groups() if v), "")
+        index = {"first": 0, "1st": 0, "one": 0, "second": 1, "2nd": 1, "two": 1,
+                 "third": 2, "3rd": 2, "three": 2}.get(ordinal, 0)
+        return {"action": "open_url", "url": f"https://mail.google.com/mail/u/{index}/"}
     if re.fullmatch(r"(open|launch|go to)\s+(my\s+)?(gmail|google mail)", low):
         return {"action": "open_url", "url": "https://mail.google.com/"}
     if m := re.fullmatch(r"(?:write|compose|draft)\s+(?:an?\s+)?(?:email|mail)\s+to\s+([^\s]+@[^\s]+)\s+(?:with\s+)?subject\s+(.+?)\s+(?:and\s+)?(?:body|message|saying)\s+(.+)", text, re.I | re.S):
@@ -163,7 +178,7 @@ def direct_action(goal: str) -> dict | None:
         if profile:
             return {"action": "open_profile", "profile": profile, "url": "chrome://newtab"}
         return {"action": "browser_profiles"}
-    if m := re.fullmatch(r"(?:open|switch to)\s+(?:the\s+)?(first|1st|one|second|2nd|two|third|3rd|three|fourth|4th|four)\s+(?:chrome\s+)?(?:profile|account|login)", text, re.I):
+    if m := re.fullmatch(r"(?:open|switch to)\\s+(?:the\\s+)?(first|1st|one|second|2nd|two|third|3rd|three|fourth|4th|four)\\s+(?:chrome\\s+)?(?:profile|account|login)(?:\\s+(?:kholo|open kro|open karo))?", text, re.I):
         from browser_control import find_profile
         profile = find_profile(m.group(1))
         return {"action": "open_profile", "profile": profile, "url": "chrome://newtab"} if profile else {"action": "browser_profiles"}
