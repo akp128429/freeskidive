@@ -70,6 +70,11 @@ ROUTES = [
 ACTIONABLE = re.compile(r"^\s*(please |can you |could you )?(open|launch|start|kholo|open kro|open karo|quit|close|click|type|press|scroll|switch|"
                         r"select|play|pause|highlight|show me where|go to|search|find|create|make|save|compose|draft|email|write .+ (file|to)|"
                         r"read|list|move|rename|delete|trash|run|build|research|look up|remember|send|organi[sz]e)\b", re.I)
+ACTIONABLE = re.compile(ACTIONABLE.pattern
+                       + r"|^\s*(?:gmail|google mail|youtube|you tube)\s+(?:kholo|open kro|open karo)\b"
+                       + r"|^\s*(?:google|web|internet)\s+(?:par|pe)\s+.+\s+(?:search|dhundo)\s+(?:kro|karo)\b"
+                       + r"|^\s*(?:youtube|you tube)\s+par\s+.+\s+(?:search|dhundo)\s+(?:kro|karo)\b", re.I)
+
 
 
 def route(text: str, mode: str = "auto") -> str | None:
