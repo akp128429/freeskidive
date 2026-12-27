@@ -324,8 +324,8 @@ class ModelsPage(Page):
                 lines.append(f"{state} — {item['label']}: {item['reply']}{extra}")
             else:
                 lines.append(f"FAIL — {item['label']}: {item.get('error', 'Unknown error')}")
-        report = "\\n".join(lines) or "No cloud providers configured."
-        self.info.setText(report.replace("\\n", "<br>"))
+        report = "\n".join(lines) or "No cloud providers configured."
+        self.info.setText(report.replace("\n", "<br>"))
         QMessageBox.information(self, "Cloud provider test results", report)
 
     def refresh(self):
