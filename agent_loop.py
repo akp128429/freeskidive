@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from urllib.parse import quote_plus
 
 import safety
 import tools
@@ -133,30 +134,51 @@ def missing_arguments(action: dict) -> list[str]:
 
 
 def direct_action(goal: str) -> dict | None:
-    """Unambiguous one-step commands need no model: faster and more reliable on a dual-core Mac."""
+    """Deterministic browser intents; avoids fragile guesses from a small local model."""
     text = goal.strip().rstrip(".!")
-    text = re.sub(r"^(please|can you|could you)\s+", "", text, flags=re.I)
-    if m := re.fullmatch(r"(?:open|launch|start|switch to)\s+(?:the\s+)?([A-Za-z][\w ]{1,30}?)(?:\s+app)?", text, re.I):
-        name = m.group(1).strip()
-        words = name.lower().split()
-        if len(words) <= 3 and not set(words) & {"and", "then", "file", "folder", "my", "a", "an", "new", "tab", "website"}:
-            return {"action": "open_app", "app": name}
-    if m := re.fullmatch(r"(?:open|go to|visit)\s+((?:https?://)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/\S*)?)", text, re.I):
+    text = re.sub(r"^(please|can you|could you)\\s+", "", text, flags=re.I)
+    low = text.lower()
+    if re.fullmatch(r"(open|launch|go to)\\s+(my\\s+)?(gmail|google mail)", low):
+        return {"action": "open_url", "url": "https://mail.google.com/"}
+    if re.fullmatch(r"(open|launch|go to)\\s+(youtube|you tube)", low):
+        return {"action": "open_url", "url": "https://www.youtube.com/"}
+    if re.fullmatch(r"(open|launch|go to)\\s+(google|google search)", low):
+        return {"action": "open_url", "url": "https://www.google.com/"}
+    if m := re.fullmatch(r"(?:search|find)\\s+(?:on\\s+)?youtube\\s+(?:for\\s+)?(.+)", text, re.I):
+        return {"action": "open_url", "url": "https://www.youtube.com/results?search_query=" + quote_plus(m.group(1).strip())}
+    if m := re.fullmatch(r"(?:search|google)\\s+(?:the\\s+)?(?:web|internet|google)?\\s*(?:for\\s+)?(.+)", text, re.I):
+        query = m.group(1).strip()
+        if query:
+            return {"action": "open_url", "url": "https://www.google.com/search?q=" + quote_plus(query)}
+    if re.search(r"\\b(chrome|google chrome)\\b", low) and re.search(r"\\b(profile|account|login)\\b", low):
+        from browser_control import find_profile
+        ordinal = re.search(r"\\b(first|1st|one|second|2nd|two|third|3rd|three|fourth|4th|four)\\b", low)
+        email = re.search(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", text, re.I)
+        query = email.group(0) if email else (ordinal.group(1) if ordinal else "")
+        profile = find_profile(query) if query else None
+        if profile:
+            return {"action": "open_profile", "profile": profile, "url": "chrome://newtab"}
+        return {"action": "browser_profiles"}
+    if m := re.fullmatch(r"(?:open|switch to)\\s+(?:the\\s+)?(first|1st|one|second|2nd|two|third|3rd|three|fourth|4th|four)\\s+(?:chrome\\s+)?(?:profile|account|login)", text, re.I):
+        from browser_control import find_profile
+        profile = find_profile(m.group(1))
+        return {"action": "open_profile", "profile": profile, "url": "chrome://newtab"} if profile else {"action": "browser_profiles"}
+    if re.fullmatch(r"(?:open|launch|start|switch to)\\s+chrome(?:\\s+browser)?", text, re.I):
+        return {"action": "open_app", "app": "Google Chrome"}
+    if m := re.fullmatch(r"(?:open|go to|visit)\\s+((?:https?://)?[\\w-]+(?:\\.[\\w-]+)*\\.[a-z]{2,}(?:/\\S*)?)", text, re.I):
         if not m.group(1).lower().endswith((".txt", ".pdf", ".md", ".doc", ".docx", ".py", ".png", ".jpg")):
             return {"action": "open_url", "url": m.group(1)}
-    if m := re.fullmatch(r"scroll\s+(up|down|left|right)", text, re.I):
+    if m := re.fullmatch(r"scroll\\s+(up|down|left|right)", text, re.I):
         return {"action": "scroll", "direction": m.group(1).lower(), "amount": 8}
-    folder = r"(?:my\s+|the\s+)?(desktop|documents|downloads)(?:\s+folder)?"
+    folder = r"(?:my\\s+|the\\s+)?(desktop|documents|downloads)(?:\\s+folder)?"
     where = lambda m: "~/" + m.capitalize()
-    if m := re.fullmatch(rf"(?:list|show)\s+(?:me\s+)?(?:the\s+)?(?:files|contents)\s+(?:in|of|on)\s+{folder}", text, re.I):
+    if m := re.fullmatch(rf"(?:list|show)\\s+(?:me\\s+)?(?:the\\s+)?(?:files|contents)\\s+(?:in|of|on)\\s+{folder}", text, re.I):
         return {"action": "list_dir", "path": where(m.group(1))}
-    original = re.sub(r"^(please|can you|could you)\s+", "", goal.strip(), flags=re.I)
-    if m := re.fullmatch(rf"(?:create|make|write)\s+(?:a\s+)?(?:new\s+)?(?:text\s+)?file\s+(?:on|in)\s+{folder}\s+"
-                         r"(?:called|named)\s+([\w.-]+)\s+(?:containing|with the text|saying):?\s+(.+)", original, re.I | re.S):
+    original = re.sub(r"^(please|can you|could you)\\s+", "", goal.strip(), flags=re.I)
+    if m := re.fullmatch(rf"(?:create|make|write)\\s+(?:a\\s+)?(?:new\\s+)?(?:text\\s+)?file\\s+(?:on|in)\\s+{folder}\\s+(?:called|named)\\s+([\\w.-]+)\\s+(?:containing|with the text|saying):?\\s+(.+)", original, re.I | re.S):
         return {"action": "write_file", "path": f"{where(m.group(1))}/{m.group(2)}", "content": m.group(3)}
-    if m := re.fullmatch(rf"rename\s+(?:the\s+)?(?:file\s+)?([\w.-]+)\s+in\s+{folder}\s+to\s+([\w.-]+?)", text, re.I):
-        return {"action": "move_file", "path": f"{where(m.group(2))}/{m.group(1)}",
-                "destination": f"{where(m.group(2))}/{m.group(3)}"}
+    if m := re.fullmatch(rf"rename\\s+(?:the\\s+)?(?:file\\s+)?([\\w.-]+)\\s+in\\s+{folder}\\s+to\\s+([\\w.-]+?)", text, re.I):
+        return {"action": "move_file", "path": f"{where(m.group(2))}/{m.group(1)}", "destination": f"{where(m.group(2))}/{m.group(3)}"}
     return None
 
 
@@ -459,6 +481,20 @@ class Agent:
             if kind == "remember":
                 self.memory.remember(get("text"))
                 return True, "Saved to memory."
+            if kind == "browser_profiles":
+                from browser_control import profiles
+                found = profiles()
+                if not found:
+                    return False, "No Chrome profiles found. Open Chrome and sign in to a profile first."
+                lines = [f"{i + 1}. {p['name']}" + (f" — {p['email']}" if p.get("email") else "")
+                         for i, p in enumerate(found)]
+                return True, "Chrome profiles found:\\n" + "\\n".join(lines)
+            if kind == "open_profile":
+                from browser_control import open_profile
+                profile = action.get("profile") or {}
+                if not profile:
+                    return False, "That Chrome profile was not found."
+                return True, open_profile(profile, get("url") or "chrome://newtab")
             reply = self.host.execute(action)
             return bool(reply.get("ok")), str(reply.get("message", ""))
         except tools.ToolError as exc:
