@@ -78,6 +78,7 @@ class MainWindow(QMainWindow):
         self.overlay = Overlay()
         self.pill = PillBar(self.settings["speed"])
         self.listener, self.speaker = Listener(), Speaker()
+        self.continuous_voice = False
         self.parser = ScreenParser(self.settings, self.target_app)
         self.executor = Executor(self.settings, self.parser,
                                  lambda shapes, seconds: self.post.emit(lambda: self.overlay.show_shapes(shapes, seconds)))
@@ -322,6 +323,9 @@ class MainWindow(QMainWindow):
         if self.busy:
             self.set_status("Still working. Press Stop first.")
             return
+        if self.listener.recording:
+            self.listener.cancel()
+            self.mic_timer.stop()
         self.speaker.stop()
         self.executor.abort.clear()
         self.parser.last = {}  # never reuse a previous task's target app
@@ -366,12 +370,24 @@ class MainWindow(QMainWindow):
                 self.bring_up()
         self.render()
         self.load_history()
+        if self.continuous_voice:
+            QTimer.singleShot(900, self._resume_voice_after_reply)
+
+    def _resume_voice_after_reply(self):
+        """Resume hands-free listening after the AI has finished speaking."""
+        if not self.continuous_voice or self.busy:
+            return
+        if self.speaker.proc and self.speaker.proc.poll() is None:
+            QTimer.singleShot(500, self._resume_voice_after_reply)
+            return
+        self.start_listening()
 
     def stop_all(self):
         self.executor.abort.set()
         self.speaker.stop()
         self.listener.cancel()
         self.mic_timer.stop()
+        self.continuous_voice = False
         self.mic_button.setText("Mic")
         self.pill.mic.setText("Mic")
         self.overlay.clear()
@@ -479,10 +495,15 @@ class MainWindow(QMainWindow):
 
     # ---- voice -------------------------------------------------------------
     def toggle_mic(self):
-        if self.listener.recording:
-            self.finish_mic()
+        """Toggle hands-free voice mode; one click enables/disables the full session."""
+        if self.continuous_voice:
+            self.continuous_voice = False
+            self.listener.cancel()
+            self.mic_timer.stop()
+            self.mic_button.setText("Mic")
+            self.pill.mic.setText("Mic")
+            self.set_status("Voice mode off")
             return
-        self.speaker.stop()
         for name in ("microphone", "speech"):
             state = permissions.status(name)
             if state == "not asked":
@@ -492,14 +513,24 @@ class MainWindow(QMainWindow):
                 self.set_status(f"{permissions.PERMISSIONS[name][0]} permission is denied. Enable it in Settings.")
                 permissions.open_settings(name)
                 return
+        self.continuous_voice = True
+        self.start_listening()
+
+    def start_listening(self):
+        """Start the next utterance while continuous voice mode remains enabled."""
+        if not self.continuous_voice or self.busy or self.listener.recording:
+            return
         try:
             self.listener.start()
         except RuntimeError as exc:
+            self.continuous_voice = False
+            self.mic_button.setText("Mic")
+            self.pill.mic.setText("Mic")
             self.set_status(str(exc))
             return
-        self.mic_button.setText("Listening… (click to finish)")
-        self.pill.mic.setText("Done")
-        self.set_status("Listening…")
+        self.mic_button.setText("Voice ON · Listening")
+        self.pill.mic.setText("Voice ON")
+        self.set_status("Voice mode ON — listening. Press Voice ON to turn it off.")
         self.mic_timer.start()
 
     def poll_mic(self):
@@ -508,8 +539,8 @@ class MainWindow(QMainWindow):
 
     def finish_mic(self):
         self.mic_timer.stop()
-        self.mic_button.setText("Mic")
-        self.pill.mic.setText("Mic")
+        self.mic_button.setText("Voice ON · Processing" if self.continuous_voice else "Mic")
+        self.pill.mic.setText("Voice ON" if self.continuous_voice else "Mic")
         self.set_status("Transcribing…")
 
         def done(text, error):
@@ -518,6 +549,8 @@ class MainWindow(QMainWindow):
                     self.submit(text)
                 else:
                     self.set_status(error)
+                    if self.continuous_voice:
+                        QTimer.singleShot(700, self.start_listening)
             self.post.emit(apply)
         self.listener.finish(done, self.settings["on_device_speech_only"])
 
