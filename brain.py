@@ -139,6 +139,8 @@ class Brain:
                     self.worker = background(lambda: self.run(p))
             elif method == "test_provider":
                 background(lambda: self.test_provider(p["provider"]))
+            elif method == "test_providers":
+                background(lambda: self.test_providers(p.get("providers") or []))
             elif method == "models.list":
                 reply(local_model.catalog_status())
             elif method == "models.download":
@@ -212,6 +214,21 @@ class Brain:
         answer = llm.complete([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=20)
         return {"label": label, "reply": answer.strip()[:80], "model_listed": listed,
                 "models": models[:200], "catalog_note": catalog_note}
+
+    def test_providers(self, providers: list[dict]) -> list[dict]:
+        """Sequentially test configured cloud providers; never starts the local model."""
+        results = []
+        for provider in providers:
+            if provider.get("kind") == "local":
+                continue
+            label = config.PROVIDERS.get(provider.get("kind"), {}).get("label", provider.get("kind", "Custom"))
+            try:
+                result = self.test_provider(provider)
+                result["status"] = "ok"
+                results.append(result)
+            except Exception as exc:
+                results.append({"label": label, "status": "failed", "error": str(exc)[:400]})
+        return results
 
     def run(self, p: dict) -> dict:
         text = str(p.get("text", "")).strip()
