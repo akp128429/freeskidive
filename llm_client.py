@@ -66,7 +66,9 @@ class LLMClient:
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        conn.request(method, self.parts.path + path, json.dumps(body) if body is not None else None, headers)
+        # Base URL is an API prefix; preserve its path and normalize the join.
+        api_path = self.parts.path.rstrip("/") + "/" + path.lstrip("/")
+        conn.request(method, api_path or "/", json.dumps(body) if body is not None else None, headers)
         return conn, conn.getresponse()
 
     def list_models(self) -> list[str]:
@@ -118,30 +120,53 @@ class LLMClient:
                 if resp.status in (429, 500, 502, 503) or (resp.status == 400 and "response_format" in body):
                     raise _Retry(f"HTTP {resp.status}: {detail[:300]}", resp.status)
                 raise LLMError(f"HTTP {resp.status}: {detail[:300]}")
-            while True:
-                if self.cancel.is_set():
-                    raise Cancelled()
-                line = resp.readline()
-                if not line:
-                    break
-                line = line.strip()
-                if not line.startswith(b"data:"):
-                    continue
-                payload = line[5:].strip()
-                if payload == b"[DONE]":
-                    break
+            content_type = resp.getheader("Content-Type", "").lower()
+            if "application/json" in content_type and "text/event-stream" not in content_type:
+                # Some compatible gateways ignore stream=true and return a normal JSON completion.
+                data = resp.read(2_000_000)
                 try:
-                    chunk = json.loads(payload)
-                except ValueError:
-                    continue
-                if chunk.get("error"):
-                    raise LLMError(f"Provider error: {json.dumps(chunk['error'])[:300]}")
-                for choice in chunk.get("choices", []):
-                    token = (choice.get("delta") or {}).get("content")
-                    if token:
-                        output.append(token)
+                    payload = json.loads(data)
+                    if payload.get("error"):
+                        raise LLMError(f"Provider error: {json.dumps(payload['error'])[:300]}")
+                    content = payload["choices"][0]["message"].get("content", "")
+                    if isinstance(content, list):
+                        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+                    if content:
+                        output.append(str(content))
                         if on_token:
-                            on_token(token)
+                            on_token(str(content))
+                except (ValueError, KeyError, IndexError, TypeError) as exc:
+                    raise LLMError("The gateway returned neither a valid SSE stream nor an OpenAI-style chat completion.") from exc
+            else:
+                while True:
+                    if self.cancel.is_set():
+                        raise Cancelled()
+                    line = resp.readline()
+                    if not line:
+                        break
+                    line = line.strip()
+                    if not line or line.startswith(b":") or not line.startswith(b"data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == b"[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(payload)
+                    except ValueError:
+                        continue
+                    if chunk.get("error"):
+                        raise LLMError(f"Provider error: {json.dumps(chunk['error'])[:300]}")
+                    for choice in chunk.get("choices", []):
+                        delta = choice.get("delta") or {}
+                        token = delta.get("content")
+                        if token is None and choice.get("message"):
+                            token = choice["message"].get("content")
+                        if isinstance(token, list):
+                            token = "".join(part.get("text", "") for part in token if isinstance(part, dict))
+                        if token:
+                            output.append(str(token))
+                            if on_token:
+                                on_token(str(token))
             conn.close()
         except (OSError, http.client.HTTPException) as exc:
             if self.cancel.is_set():
