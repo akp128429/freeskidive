@@ -1,12 +1,14 @@
 from urllib.parse import parse_qs, urlsplit
 
-from agent_loop import direct_action
+from agent_loop import direct_action, route
 
 
 def test_chrome_and_common_web_destinations_are_deterministic():
     assert direct_action("Open Chrome") == {"action": "open_app", "app": "Google Chrome"}
     assert direct_action("Open Gmail") == {"action": "open_url", "url": "https://mail.google.com/"}
     assert direct_action("YouTube kholo") == {"action": "open_url", "url": "https://www.youtube.com/"}
+    assert route("Gmail kholo") == "browser"
+    assert route("YouTube kholo") == "browser"
 
 
 def test_youtube_and_google_search_queries_are_encoded():
