@@ -72,6 +72,8 @@ class MainWindow(QMainWindow):
         self.plan_text = ""
         self.last_prompt = ""
         self.dialog: QMessageBox | None = None
+        self.approval_voice_timer = QTimer(self, interval=120, timeout=self.poll_approval_voice)
+        self.approval_voice_active = False
         self.hidden_for_task = False
         self.target = (None, "")
 
@@ -244,9 +246,14 @@ class MainWindow(QMainWindow):
             box.setDefaultButton(deny)
             box.setEscapeButton(deny)
             box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+            box.setInformativeText((detail[:1250] + "\\n\\nVoice approval: say “Yes, allow” or “No, deny”.")[:1500])
 
             def finished(_):
                 answer[0] = box.clickedButton() is allow and not self.executor.abort.is_set()
+                self.approval_voice_timer.stop()
+                self.approval_voice_active = False
+                if self.listener.recording:
+                    self.listener.cancel()
                 self.dialog = None
                 event.set()
 
@@ -254,11 +261,60 @@ class MainWindow(QMainWindow):
             self.dialog = box
             self.activate()
             box.open()
+            if permissions.status("microphone") == "granted" and permissions.status("speech") == "granted":
+                try:
+                    self.listener.start()
+                    self.approval_voice_active = True
+                    self.approval_voice_timer.start()
+                    self.set_status("Approval needed — say “Yes, allow” or “No, deny”.")
+                except Exception as exc:
+                    self.set_status(f"Approval needed — voice unavailable: {exc}")
 
         self.post.emit(show)
         event.wait()
         time.sleep(0.3)
         return answer[0]
+
+    def poll_approval_voice(self):
+        """Listen only while an approval dialog is open; cannot grant macOS privacy permissions."""
+        if not self.approval_voice_active or not self.dialog:
+            self.approval_voice_timer.stop()
+            return
+        try:
+            if self.listener.poll():
+                self.approval_voice_timer.stop()
+                self.approval_voice_active = False
+
+                def recognized(text, error):
+                    def apply():
+                        if not self.dialog or self.executor.abort.is_set():
+                            return
+                        phrase = " ".join((text or "").lower().replace(".", " ").replace(",", " ").split())
+                        yes = any(p in phrase for p in ("yes allow", "allow once", "haan allow", "haan karo", "approve"))
+                        no = any(p in phrase for p in ("no deny", "deny", "cancel", "nahi", "mat karo", "stop"))
+                        if yes or no:
+                            target = self.dialog.button("Allow once" if yes else "Deny")
+                            if target:
+                                target.click()
+                        else:
+                            self.set_status("Not understood. Say “Yes, allow” or “No, deny”.")
+                            self.restart_approval_voice()
+                    self.post.emit(apply)
+                self.listener.finish(recognized, self.settings["on_device_speech_only"])
+        except Exception as exc:
+            self.approval_voice_timer.stop()
+            self.approval_voice_active = False
+            self.set_status(f"Approval voice input failed: {exc}")
+
+    def restart_approval_voice(self):
+        if not self.dialog or self.executor.abort.is_set():
+            return
+        try:
+            self.listener.start()
+            self.approval_voice_active = True
+            self.approval_voice_timer.start()
+        except Exception:
+            self.approval_voice_active = False
 
     def activate(self):
         if IS_MAC:
@@ -387,6 +443,8 @@ class MainWindow(QMainWindow):
         self.speaker.stop()
         self.listener.cancel()
         self.mic_timer.stop()
+        self.approval_voice_timer.stop()
+        self.approval_voice_active = False
         self.continuous_voice = False
         self.mic_button.setText("Mic")
         self.pill.mic.setText("Mic")
