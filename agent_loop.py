@@ -67,7 +67,7 @@ ROUTES = [
     ("computer", r"^\s*(please |can you |could you )?(open|launch|start|quit|close|click|type|press|scroll|switch|"
                  r"select|play|pause|drag|highlight|show me where|go to|send|take)\b"),
 ]
-ACTIONABLE = re.compile(r"^\s*(please |can you |could you )?(open|launch|start|quit|close|click|type|press|scroll|switch|"
+ACTIONABLE = re.compile(r"^\s*(please |can you |could you )?(open|launch|start|kholo|open kro|open karo|quit|close|click|type|press|scroll|switch|"
                         r"select|play|pause|highlight|show me where|go to|search|find|create|make|save|compose|draft|email|write .+ (file|to)|"
                         r"read|list|move|rename|delete|trash|run|build|research|look up|remember|send|organi[sz]e)\b", re.I)
 
