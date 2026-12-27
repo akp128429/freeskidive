@@ -49,6 +49,29 @@ Ad-hoc signed apps may need permissions re-granted after each new build. A Devel
   file content, and the chat header shows LOCAL or REMOTE.
 - **Ollama:** optional, installed by you; check that the current Ollama release still supports Monterey.
 
+## Browser task support
+
+The Browser Agent can open Chrome, Gmail, YouTube and Google search destinations directly.
+Common voice commands include:
+
+- "Open Chrome", "Open Gmail", "YouTube kholo"
+- "Search YouTube for MacBook Air repair"
+- "Google par MacBook Air battery search karo"
+- "Open second Gmail account" (uses Gmail's account slot /u/1)
+- "Open second Chrome profile" (uses Chrome's profile metadata)
+- "Write email to name@example.com subject Meeting update body I will join at 10 AM"
+  (opens a Gmail draft; it does not send it)
+
+Chrome profile discovery reads only Chrome's Local State profile names and account labels. It does not
+read saved passwords, cookies or browsing history. A Chrome profile and a Google account inside Gmail
+are different things: use "second Chrome profile" for a separate Chrome profile, or "second Gmail account"
+for Gmail's account switcher. Sending an email still requires explicit approval.
+
+For complex websites and arbitrary multi-step GUI tasks, Freefall observes the screen and uses the
+configured model to decide the next action. The bundled 1.5B local model has limited reasoning ability;
+a remote vision-capable model is more reliable for complex browser workflows. Browser automation remains
+subject to macOS Accessibility, Screen Recording and per-app Automation permissions.
+
 ## Safety
 
 - Stop: red button, **Esc Esc**, or **⌘⇧.** (configurable). Global keys need Accessibility permission.
