@@ -229,6 +229,7 @@ class ModelsPage(Page):
         self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.layout_.addWidget(self.info)
         self.layout_.addLayout(row(None, button("Test connection", self.test), button("Save", self.save, "primary")))
+        self.layout_.addLayout(row(button("Test all providers (except bundled local)", self.test_all)))
         self.layout_.addWidget(QLabel("Local models (CPU only on this class of Mac, so expect slow replies)"))
         self.list = QListWidget(wordWrap=True)
         self.progress = QProgressBar(visible=False)
@@ -289,6 +290,43 @@ class ModelsPage(Page):
                 self.info.setText(f"Failed: {result}")
         self.app.client.request("test_provider", {"provider": self.app.provider_params()},
                                 lambda ok, r: self.app.post.emit(lambda: done(ok, r)))
+
+    def test_all(self):
+        providers = []
+        for kind, cfg in self.app.settings["providers"].items():
+            if kind == "local":
+                continue
+            item = {"kind": kind, **cfg}
+            try:
+                item["api_key"] = permissions.get_secret(kind)
+            except Exception as exc:
+                QMessageBox.warning(self, "Keychain", f"{kind}: {exc}")
+                return
+            if config.PROVIDERS.get(kind, {}).get("needs_key") and not item["api_key"]:
+                item["_missing_key"] = True
+            providers.append(item)
+
+        self.info.setText("Testing configured cloud providers one by one…")
+        self.app.client.request("test_providers", {"providers": providers},
+            lambda ok, result: self.app.post.emit(lambda: self.show_provider_results(ok, result)))
+
+    def show_provider_results(self, ok, result):
+        if not ok:
+            self.info.setText(f"Provider test failed: {result}")
+            return
+        lines = []
+        for item in result:
+            if item.get("status") == "ok":
+                state = "PASS"
+                listed = item.get("model_listed")
+                extra = (" · /models catalog unavailable (chat works)" if listed is None else
+                         " · model ID not listed" if listed is False else "")
+                lines.append(f"{state} — {item['label']}: {item['reply']}{extra}")
+            else:
+                lines.append(f"FAIL — {item['label']}: {item.get('error', 'Unknown error')}")
+        report = "\\n".join(lines) or "No cloud providers configured."
+        self.info.setText(report.replace("\\n", "<br>"))
+        QMessageBox.information(self, "Cloud provider test results", report)
 
     def refresh(self):
         def show(models):
