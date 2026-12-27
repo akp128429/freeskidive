@@ -61,7 +61,7 @@ USAGE = {
 ROUTES = [
     ("memory", r"^\s*(remember|what do you remember|forget)\b"),
     ("coding", r"\b(code|script|project|compile|build|git|debug|terminal|run the command)\b"),
-    ("browser", r"\b(safari|chrome|firefox|browser|website|web page|url|tab|gmail|email|youtube|google)\b|https?://"),
+    ("browser", r"\b(safari|chrome|firefox|browser|website|web page|url|tab|gmail|email|mail|youtube|google)\b|https?://"),
     ("research", r"\b(research|compare sources|search the web|look up online|latest news)\b"),
     ("file", r"\b(file|folder|document|desktop|downloads|rename|organi[sz]e)\b"),
     ("computer", r"^\s*(please |can you |could you )?(open|launch|start|quit|close|click|type|press|scroll|switch|"
@@ -161,6 +161,8 @@ def direct_action(goal: str) -> dict | None:
     if re.fullmatch(r"(open|launch|go to)\s+(my\s+)?(gmail|google mail)", low):
         return {"action": "open_url", "url": "https://mail.google.com/"}
     if re.fullmatch(r"(compose|draft|write)\s+(an?\s+)?(email|mail)", low):
+        return {"action": "open_url", "url": "https://mail.google.com/mail/u/0/?view=cm&fs=1"}
+    if re.fullmatch(r"(?:email|mail)\s+(?:likho|banao|compose kro|draft kro)", low):
         return {"action": "open_url", "url": "https://mail.google.com/mail/u/0/?view=cm&fs=1"}
     if m := re.fullmatch(r"(?:type|enter text|write this)\s*:?\s*(.+)", text, re.I | re.S):
         return {"action": "type", "text": m.group(1).strip()}
