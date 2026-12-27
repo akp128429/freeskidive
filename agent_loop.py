@@ -523,7 +523,7 @@ class Agent:
                     return False, "No Chrome profiles found. Open Chrome and sign in to a profile first."
                 lines = [f"{i + 1}. {p['name']}" + (f" — {p['email']}" if p.get("email") else "")
                          for i, p in enumerate(found)]
-                return True, "Chrome profiles found:\\n" + "\\n".join(lines)
+                return True, "Chrome profiles found:\n" + "\n".join(lines)
             if kind == "open_profile":
                 from browser_control import open_profile
                 profile = action.get("profile") or {}
