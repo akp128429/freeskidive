@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlencode
 
 import safety
 import tools
@@ -140,6 +140,10 @@ def direct_action(goal: str) -> dict | None:
     low = text.lower()
     if re.fullmatch(r"(open|launch|go to)\\s+(my\\s+)?(gmail|google mail)", low):
         return {"action": "open_url", "url": "https://mail.google.com/"}
+    if m := re.fullmatch(r"(?:write|compose|draft)\s+(?:an?\s+)?(?:email|mail)\s+to\s+([^\s]+@[^\s]+)\s+(?:with\s+)?subject\s+(.+?)\s+(?:and\s+)?(?:body|message|saying)\s+(.+)", text, re.I | re.S):
+        query = urlencode({"view": "cm", "fs": "1", "to": m.group(1).strip(),
+                           "su": m.group(2).strip(), "body": m.group(3).strip()})
+        return {"action": "open_url", "url": "https://mail.google.com/mail/u/0/?" + query}
     if re.fullmatch(r"(open|launch|go to)\\s+(youtube|you tube)", low):
         return {"action": "open_url", "url": "https://www.youtube.com/"}
     if re.fullmatch(r"(open|launch|go to)\\s+(google|google search)", low):
