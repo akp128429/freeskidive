@@ -39,6 +39,19 @@ Ad-hoc signed apps may need permissions re-granted after each new build. A Devel
 (repository secrets `SIGN_IDENTITY`, `CERT_P12_BASE64`, `CERT_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`,
 `APPLE_APP_PASSWORD`) enables signing and notarization.
 
+## Optional Muse Glimmer 1.5 (30B) local model
+
+Muse Glimmer 1.5 is available in Models as an optional manual download. Freefall downloads its
+INT4 GGUF text weights and matching vision projector only after the user presses Download and
+confirms. It is never downloaded or activated automatically. The package is approximately 17.4 GB.
+
+Freefall detects installed RAM and CPU architecture. The current safety threshold is 24 GB RAM;
+the Use button is disabled when the machine does not meet the check, and the local server refuses
+to launch it. The 2017 Intel MacBook Air with 8 GB RAM is therefore marked NOT RUNNABLE. It can
+still be downloaded manually for transfer/storage, but it will not run on that Mac. A compatible
+llama.cpp build is also required. The model needs llama.cpp Muse Glimmer architecture support
+(b10353 or newer); Freefall's Intel build uses a newer pinned llama.cpp source tag.
+
 ## Choosing a model — what to expect
 
 - **Local 1.5B:** private and offline. Fine for chat and simple commands. It is unreliable for multi-step
