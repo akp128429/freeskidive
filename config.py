@@ -65,6 +65,19 @@ MODEL_CATALOG = {
         "url": f"{_HF}/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
         "download_gb": 2.1, "ram_gb": 3.3,
     },
+    "muse-glimmer-1.5": {
+        "label": "Muse Glimmer 1.5 30B INT4 (text + vision) — advanced hardware only",
+        "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "files": [
+            {"file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+             "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"},
+            {"file": "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
+             "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf"},
+        ],
+        "download_gb": 17.4, "ram_gb": 24.0, "min_ram_gb": 24.0,
+        "requires_llama_arch": "muse-glimmer", "vision": True,
+        "warning": "30B model: requires at least 24 GB RAM and a compatible recent llama.cpp build. Not suitable for this 8 GB Intel Mac.",
+    },
 }
 
 SPEEDS = {
