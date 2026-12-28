@@ -230,13 +230,17 @@ class ModelsPage(Page):
         self.layout_.addWidget(self.info)
         self.layout_.addLayout(row(None, button("Test connection", self.test), button("Save", self.save, "primary")))
         self.layout_.addLayout(row(button("Test all providers (except bundled local)", self.test_all)))
-        self.layout_.addWidget(QLabel("Local models (CPU only on this class of Mac, so expect slow replies)"))
+        self.layout_.addWidget(QLabel("Local models (downloads are always manual; nothing downloads automatically)"))
         self.list = QListWidget(wordWrap=True)
+        self.list.currentRowChanged.connect(lambda _: self.update_hardware_note())
+        self.hardware_note = QLabel(wordWrap=True)
         self.progress = QProgressBar(visible=False)
+        self.use_button = button("Use this model", self.use)
         self.layout_.addWidget(self.list)
+        self.layout_.addWidget(self.hardware_note)
         self.layout_.addWidget(self.progress)
         self.layout_.addLayout(row(button("Download", self.download), button("Cancel", lambda: self.call("models.cancel")),
-                                   button("Remove", self.remove), None, button("Use this model", self.use)))
+                                   button("Remove", self.remove), None, self.use_button))
         self.provider.currentIndexChanged.connect(lambda _: self.load_fields())
         self.load_fields()
 
@@ -333,10 +337,34 @@ class ModelsPage(Page):
             self.list.clear()
             for m in models:
                 mark = "Installed" if m["installed"] else "Not downloaded"
-                item = QListWidgetItem(f"{m['label']}\n{mark} · download {m['download_gb']} GB · about {m['ram_gb']} GB RAM")
+                hardware = m.get("hardware") or {}
+                if hardware and not hardware.get("compatible"):
+                    mark += " · NOT RUNNABLE ON THIS MAC"
+                item = QListWidgetItem(f"{m['label']}\n{mark} · download {m['download_gb']} GB · approx RAM {m['ram_gb']} GB")
                 item.setData(ROLE, m)
                 self.list.addItem(item)
+            if self.list.count():
+                self.list.setCurrentRow(0)
+            self.update_hardware_note()
         self.call("models.list", then=show)
+
+    def update_hardware_note(self):
+        m = self.selected()
+        if not m:
+            self.hardware_note.setText("")
+            self.use_button.setEnabled(False)
+            return
+        hardware = m.get("hardware")
+        if hardware and not hardware.get("compatible"):
+            reasons = " ".join(hardware.get("reasons", []))
+            self.hardware_note.setText("NOT COMPATIBLE WITH THIS MAC. " + reasons +
+                " You may still download it manually for storage/transfer, but Freefall will not start it here.")
+            self.hardware_note.setStyleSheet("color: #d97706;")
+            self.use_button.setEnabled(False)
+        else:
+            self.hardware_note.setText("Hardware check: compatible. Download remains manual; selecting Use will not download anything.")
+            self.hardware_note.setStyleSheet("")
+            self.use_button.setEnabled(True)
 
     def selected(self):
         item = self.list.currentItem()
@@ -346,7 +374,10 @@ class ModelsPage(Page):
         m = self.selected()
         if not m or m["installed"]:
             return
-        if QMessageBox.question(self, "Download model", f"Download {m['download_gb']} GB from huggingface.co?") \
+        detail = f"Download approximately {m['download_gb']} GB from Hugging Face?"
+        if m.get("warning"):
+            detail += "\n\n" + m["warning"] + "\n\nThis model will NOT be loaded or activated automatically."
+        if QMessageBox.question(self, "Download model", detail) \
                 != QMessageBox.StandardButton.Yes:
             return
         self.progress.setVisible(True)
@@ -370,6 +401,11 @@ class ModelsPage(Page):
 
     def use(self):
         if m := self.selected():
+            hardware = m.get("hardware")
+            if hardware and not hardware.get("compatible"):
+                QMessageBox.warning(self, "Hardware not compatible",
+                    "Freefall will not activate this model on this Mac. Download is optional, but use is disabled.")
+                return
             self.provider.setCurrentIndex(self.provider.findData("local"))
             self.model.setText(m["id"])
             self.save()
