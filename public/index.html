@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Intel Monterey checklist · Freefall</title>
+    <meta
+      name="description"
+      content="Manual verification for Freefall on Intel MacBook Air running macOS Monterey. Record results, capture evidence and export a test report."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <strong
+          ><svg aria-hidden="true"><use href="icons.svg#ChevronsDown" /></svg
+          >Freefall</strong
+        ><span class="divider">Release QA</span>
+        <button id="reset">
+          <svg aria-hidden="true"><use href="icons.svg#RotateCcw" /></svg
+          >Reset</button
+        ><button id="export">
+          <svg aria-hidden="true"><use href="icons.svg#Download" /></svg>Export
+          report
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="hero">
+        <div class="eyebrow">Manual verification</div>
+        <h1>Intel Monterey checklist</h1>
+        <div class="specs">
+          <span
+            ><svg><use href="icons.svg#Laptop" /></svg>MacBook Air 2017</span
+          ><span
+            ><svg><use href="icons.svg#Cpu" /></svg>Intel i5</span
+          ><span
+            ><svg><use href="icons.svg#MemoryStick" /></svg>8 GB</span
+          ><span
+            ><svg><use href="icons.svg#Monitor" /></svg>macOS 12.7.6</span
+          >
+        </div>
+      </div>
+      <form autocomplete="off">
+        <aside>
+          <div class="card progress">
+            <h2>Run progress</h2>
+            <div class="meter">
+              <b id="percent">0%</b><span id="total" role="status"></span>
+            </div>
+            <progress
+              value="0"
+              max="17"
+              aria-label="Checks recorded"
+            ></progress>
+            <div id="counts"></div>
+          </div>
+          <details class="card metadata">
+            <summary>
+              <svg><use href="icons.svg#ClipboardList" /></svg>Run details<svg
+                class="arrow"
+              >
+                <use href="icons.svg#ChevronDown" />
+              </svg>
+            </summary>
+            <div class="fields">
+              <label>Commit<input name="Commit" /></label
+              ><label>Actions run<input name="Actions run" /></label
+              ><label>DMG SHA-256<input name="DMG SHA-256" /></label
+              ><label>Tester<input name="Tester" /></label
+              ><label>Date<input type="date" name="Date" /></label>
+            </div>
+          </details>
+          <p class="tip">
+            <svg><use href="icons.svg#Info" /></svg>Use a test account with no
+            sensitive data. Export before leaving this page to keep your
+            results.
+          </p>
+        </aside>
+        <div id="sections"></div>
+      </form>
+      <footer>
+        Do not release with unresolved failures. Record evidence for each check.
+      </footer>
+    </main>
+  </body>
+</html>
