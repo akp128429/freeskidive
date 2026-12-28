@@ -48,7 +48,9 @@ def hardware_status(model_id: str) -> dict:
     machine = platform.machine().lower()
     minimum = float(info.get("min_ram_gb", info.get("ram_gb", 0)))
     reasons = []
-    if minimum and ram and ram < minimum:
+    if minimum and not ram:
+        reasons.append("Could not detect installed RAM; refusing to mark this large model as runnable.")
+    elif minimum and ram < minimum:
         reasons.append(f"Needs about {minimum:.0f} GB RAM; this Mac has {ram:.1f} GB.")
     if info.get("requires_llama_arch") and not server_binary():
         reasons.append("A compatible llama.cpp server is not installed.")
@@ -180,6 +182,14 @@ def _download_one(url: str, target: Path, progress, cancel: threading.Event,
         return done
     finally:
         partial.unlink(missing_ok=True)
+
+
+def delete_model(model_id: str) -> None:
+    info = config.MODEL_CATALOG[model_id]
+    for item in info.get("files", [{"file": info["file"]}]):
+        path = config.models_dir() / item["file"]
+        path.unlink(missing_ok=True)
+        path.with_suffix(path.suffix + ".part").unlink(missing_ok=True)
 
 
 def download(model_id: str, progress, cancel: threading.Event) -> Path:
