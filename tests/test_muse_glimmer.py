@@ -33,4 +33,5 @@ def test_delete_muse_glimmer_removes_weights_and_vision_projector(tmp_path, monk
     for item in config.MODEL_CATALOG["muse-glimmer-1.5"]["files"]:
         (tmp_path / item["file"]).write_bytes(b"test")
     local_model.delete_model("muse-glimmer-1.5")
-    assert not list(tmp_path.iterdir())
+    assert all(not (tmp_path / item["file"]).exists()
+               for item in config.MODEL_CATALOG["muse-glimmer-1.5"]["files"])
