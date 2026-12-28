@@ -152,7 +152,7 @@ class Brain:
                 reply({})
             elif method == "models.delete":
                 self.local.stop()
-                local_model.model_path(p["model"]).unlink(missing_ok=True)
+                local_model.delete_model(p["model"])
                 reply({})
             elif method == "agents.list":
                 reply([{"id": k, "name": v["name"], "about": v["about"], "tools": v["tools"]} for k, v in AGENTS.items()])
